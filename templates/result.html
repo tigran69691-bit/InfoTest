@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Результат теста — ИнфоТест</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="header">
+    <div class="logo">💻 ИнфоТест</div>
+    <nav>
+        <a href="/">Главная</a>
+        <a href="/quiz">Пройти тест ещё раз</a>
+    </nav>
+</header>
+
+<main class="result-container">
+
+    <div class="result-card">
+        <div class="result-icon">🏆</div>
+
+        <span class="tag">ТЕСТ ЗАВЕРШЁН</span>
+
+        <h1>Твой результат</h1>
+
+        <div class="score">
+            {{ score }} <span>/ {{ total }}</span>
+        </div>
+
+        <div class="progress">
+            <div class="progress-fill"
+                 style="width: {{ (score / total * 100)|round }}%">
+            </div>
+        </div>
+
+        <p class="percentage">
+            Правильных ответов: {{ (score / total * 100)|round|int }}%
+        </p>
+
+        {% if score == total %}
+            <h2>Превосходно! 🌟</h2>
+            <p>Ты отлично знаешь информатику!</p>
+        {% elif score >= 10 %}
+            <h2>Отличный результат! 🎉</h2>
+            <p>У тебя хорошие знания. Продолжай в том же духе!</p>
+        {% elif score >= 6 %}
+            <h2>Хорошая работа! 👍</h2>
+            <p>Есть небольшие пробелы, но ты на правильном пути.</p>
+        {% else %}
+            <h2>Есть над чем поработать! 💪</h2>
+            <p>Повтори материал и попробуй пройти тест снова.</p>
+        {% endif %}
+
+        <a href="/quiz" class="button">Пройти ещё раз ↻</a>
+        <a href="/" class="home-link">Вернуться на главную</a>
+    </div>
+
+    <section class="review">
+        <h2>Разбор ответов</h2>
+
+        {% for item in results %}
+        <div class="review-item">
+            <h3>{{ loop.index }}. {{ item.question }}</h3>
+
+            {% if item.correct %}
+                <p class="correct-text">✓ Твой ответ: {{ item.selected }}</p>
+            {% else %}
+                <p class="wrong-text">✗ Твой ответ: {{ item.selected }}</p>
+                <p class="correct-text">
+                    Правильный ответ: {{ item.correct_answer }}
+                </p>
+            {% endif %}
+
+            <p class="explanation">{{ item.explanation }}</p>
+        </div>
+        {% endfor %}
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 ИнфоТест | Индивидуальный проект по информатике</p>
+</footer>
+
+</body>
+</html>

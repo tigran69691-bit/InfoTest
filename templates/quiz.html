@@ -1,0 +1,80 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест по информатике — ИнфоТест</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="header">
+    <div class="logo">💻 ИнфоТест</div>
+    <nav>
+        <a href="/">Главная</a>
+        <a href="/quiz">Тестирование</a>
+    </nav>
+</header>
+
+<main class="quiz-container">
+
+    <div class="quiz-heading">
+        <span class="tag">ПРОВЕРКА ЗНАНИЙ</span>
+        <h1>Тест по информатике</h1>
+        <p>Выбери один правильный ответ в каждом вопросе.</p>
+    </div>
+
+    <form action="/result" method="POST">
+
+        {% for question in questions %}
+
+        {% set question_index = loop.index0 %}
+
+        <section class="question-card">
+
+            <div class="question-number">
+                ВОПРОС {{ loop.index }} ИЗ {{ questions|length }}
+            </div>
+
+            <h2>{{ question.question }}</h2>
+
+            <div class="answers">
+
+                {% for answer in question.answers %}
+
+                <label class="answer">
+
+                    <input
+                        type="radio"
+                        name="question_{{ question_index }}"
+                        value="{{ loop.index0 }}"
+                        required
+                    >
+
+                    <span>{{ answer }}</span>
+
+                </label>
+
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+        {% endfor %}
+
+        <button type="submit" class="button submit-button">
+            Завершить тест →
+        </button>
+
+    </form>
+
+</main>
+
+<footer>
+    <p>© 2026 ИнфоТест | Индивидуальный проект по информатике</p>
+</footer>
+
+</body>
+</html>
