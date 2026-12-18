@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -8,7 +7,6 @@
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-
 <header class="header">
     <div class="logo">💻 ИнфоТест</div>
     <nav>
@@ -18,35 +16,25 @@
 </header>
 
 <main class="result-container">
-
     <div class="result-card">
         <div class="result-icon">🏆</div>
-
         <span class="tag">ТЕСТ ЗАВЕРШЁН</span>
-
         <h1>Твой результат</h1>
-
-        <div class="score">
-            {{ score }} <span>/ {{ total }}</span>
-        </div>
+        <div class="score">{{ score }} <span>/ {{ total }}</span></div>
 
         <div class="progress">
-            <div class="progress-fill"
-                 style="width: {{ (score / total * 100)|round }}%">
-            </div>
+            <div class="progress-fill" style="width: {{ (score / total * 100)|round }}%"></div>
         </div>
 
-        <p class="percentage">
-            Правильных ответов: {{ (score / total * 100)|round|int }}%
-        </p>
+        <p class="percentage">Правильных ответов: {{ (score / total * 100)|round|int }}%</p>
 
         {% if score == total %}
             <h2>Превосходно! 🌟</h2>
             <p>Ты отлично знаешь информатику!</p>
-        {% elif score >= 10 %}
+        {% elif score >= total * 0.7 %}
             <h2>Отличный результат! 🎉</h2>
             <p>У тебя хорошие знания. Продолжай в том же духе!</p>
-        {% elif score >= 6 %}
+        {% elif score >= total * 0.4 %}
             <h2>Хорошая работа! 👍</h2>
             <p>Есть небольшие пробелы, но ты на правильном пути.</p>
         {% else %}
@@ -59,31 +47,24 @@
     </div>
 
     <section class="review">
-        <h2>Разбор ответов</h2>
-
+        <h2>Разбор ответов и решения</h2>
         {% for item in results %}
         <div class="review-item">
             <h3>{{ loop.index }}. {{ item.question }}</h3>
-
             {% if item.correct %}
                 <p class="correct-text">✓ Твой ответ: {{ item.selected }}</p>
             {% else %}
                 <p class="wrong-text">✗ Твой ответ: {{ item.selected }}</p>
-                <p class="correct-text">
-                    Правильный ответ: {{ item.correct_answer }}
-                </p>
+                <p class="correct-text">Правильный ответ: {{ item.correct_answer }}</p>
             {% endif %}
-
-            <p class="explanation">{{ item.explanation }}</p>
+            <p class="explanation"><strong>Решение:</strong> {{ item.explanation }}</p>
         </div>
         {% endfor %}
     </section>
-
 </main>
 
 <footer>
     <p>© 2026 ИнфоТест | Индивидуальный проект по информатике</p>
 </footer>
-
 </body>
 </html>
