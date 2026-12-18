@@ -2,31 +2,14 @@
 import os
 import hmac
 import psycopg2
-from flask import Flask, render_template, request, redirect, url_for, session, render_template_string
+
+from flask import (
+    Flask, render_template, request,
+    redirect, url_for, session, render_template_string
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY")
-
-def get_db():
-    database_url = os.environ.get("DATABASE_URL")
-    if not database_url:
-        raise RuntimeError("DATABASE_URL не настроен")
-    return psycopg2.connect(database_url)
-
-def init_db():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS test_results (
-            id SERIAL PRIMARY KEY,
-            score INTEGER NOT NULL,
-            total INTEGER NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    conn.commit()
-    cur.close()
-    conn.close()
 
 QUESTIONS = [
     {
@@ -152,6 +135,45 @@ QUESTIONS = [
 ]
 
 
+def get_db():
+    database_url = os.environ.get("DATABASE_URL")
+
+    if not database_url:
+        raise RuntimeError("Не настроена переменная DATABASE_URL")
+
+    return psycopg2.connect(database_url)
+
+
+def init_db():
+    conn = get_db()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS test_results (
+                    id SERIAL PRIMARY KEY,
+                    score INTEGER NOT NULL,
+                    total INTEGER NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+_db_initialized = False
+
+
+@app.before_request
+def ensure_db():
+    global _db_initialized
+
+    if not _db_initialized:
+        init_db()
+        _db_initialized = True
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -169,6 +191,7 @@ def result():
 
     for i, question in enumerate(QUESTIONS):
         selected = request.form.get(f"question_{i}")
+
         try:
             selected_index = int(selected)
         except (TypeError, ValueError):
@@ -191,12 +214,238 @@ def result():
             "explanation": question["explanation"]
         })
 
+    # Сохраняем результат участника
+    conn = get_db()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO test_results (score, total)
+                VALUES (%s, %s)
+                """,
+                (score, len(QUESTIONS))
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
     return render_template(
         "result.html",
         score=score,
         total=len(QUESTIONS),
         results=results
     )
+
+
+# Страница входа администратора
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        admin_password = os.environ.get("ADMIN_PASSWORD", "")
+
+        if admin_password and hmac.compare_digest(
+            password, admin_password
+        ):
+            session["admin_logged_in"] = True
+            return redirect(url_for("admin"))
+
+        return render_template_string(LOGIN_HTML, error="Неверный пароль")
+
+    if not session.get("admin_logged_in"):
+        return render_template_string(LOGIN_HTML, error="")
+
+    conn = get_db()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, score, total, created_at
+                FROM test_results
+                ORDER BY created_at DESC
+            """)
+            records = cur.fetchall()
+
+            cur.execute("""
+                SELECT COUNT(*), AVG(score)
+                FROM test_results
+            """)
+            stats = cur.fetchone()
+    finally:
+        conn.close()
+
+    count = stats[0] or 0
+    average = round(float(stats[1]), 2) if stats[1] is not None else 0
+
+    rows = ""
+
+    for participant_id, score, total, date in records:
+        percent = round(score / total * 100) if total else 0
+
+        rows += f"""
+        <tr>
+            <td>Участник №{participant_id}</td>
+            <td>{score} из {total}</td>
+            <td>{percent}%</td>
+            <td>{date.strftime('%d.%m.%Y %H:%M')}</td>
+        </tr>
+        """
+
+    if not rows:
+        rows = '<tr><td colspan="4">Пока результатов нет</td></tr>'
+
+    return render_template_string(
+        ADMIN_HTML,
+        count=count,
+        average=average,
+        rows=rows
+    )
+
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin_logged_in", None)
+    return redirect(url_for("admin"))
+
+
+LOGIN_HTML = """
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход администратора</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+}
+.box {
+    background: #1d2b42;
+    padding: 35px;
+    border-radius: 15px;
+    width: 300px;
+    text-align: center;
+}
+input, button {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    border-radius: 7px;
+    border: none;
+}
+button {
+    background: #3985ff;
+    color: white;
+    cursor: pointer;
+}
+.error { color: #ff7777; }
+</style>
+</head>
+<body>
+<div class="box">
+    <h2>Панель администратора</h2>
+    <p>Введите пароль для входа</p>
+    <form method="POST">
+        <input type="password" name="password"
+               placeholder="Пароль" required>
+        <button type="submit">Войти</button>
+    </form>
+    <p class="error">{{ error }}</p>
+</div>
+</body>
+</html>
+"""
+
+
+ADMIN_HTML = """
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Результаты ИнфоТест</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    padding: 25px;
+}
+h1 { color: #72aaff; }
+.stats {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+.card {
+    background: #1d2b42;
+    padding: 20px;
+    border-radius: 12px;
+    min-width: 180px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 25px;
+    background: #1d2b42;
+}
+th, td {
+    padding: 13px;
+    border-bottom: 1px solid #40516b;
+    text-align: left;
+}
+th { color: #72aaff; }
+a { color: #72aaff; }
+@media(max-width: 600px) {
+    body { padding: 10px; }
+    table { font-size: 12px; }
+    th, td { padding: 8px; }
+}
+</style>
+</head>
+<body>
+<h1>Панель администратора — ИнфоТест</h1>
+
+<div class="stats">
+    <div class="card">
+        <h3>Всего прохождений</h3>
+        <h2>{{ count }}</h2>
+    </div>
+    <div class="card">
+        <h3>Средний результат</h3>
+        <h2>{{ average }} / 15</h2>
+    </div>
+</div>
+
+<h2>Результаты участников</h2>
+
+<table>
+<thead>
+<tr>
+    <th>Участник</th>
+    <th>Баллы</th>
+    <th>Процент</th>
+    <th>Дата</th>
+</tr>
+</thead>
+<tbody>
+{{ rows|safe }}
+</tbody>
+</table>
+
+<p><a href="/admin/logout">Выйти из аккаунта</a></p>
+</body>
+</html>
+"""
 
 
 if __name__ == "__main__":
