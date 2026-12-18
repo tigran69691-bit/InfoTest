@@ -1,7 +1,32 @@
 
-from flask import Flask, render_template, request
+import os
+import hmac
+import psycopg2
+from flask import Flask, render_template, request, redirect, url_for, session, render_template_string
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY")
+
+def get_db():
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL не настроен")
+    return psycopg2.connect(database_url)
+
+def init_db():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS test_results (
+            id SERIAL PRIMARY KEY,
+            score INTEGER NOT NULL,
+            total INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.commit()
+    cur.close()
+    conn.close()
 
 QUESTIONS = [
     {
